@@ -218,9 +218,7 @@ fn main() {
 
     if is_wasm_unknown {
         println!("cargo:rerun-if-changed=vendor/wasi-libc/include");
-        let vendor_include = Path::new("vendor/wasi-libc/include")
-            .canonicalize()
-            .expect("vendor/wasi-libc/include is missing; run rust/scripts/vendor-wasm-libc.sh");
+        let vendor_include = vendored("vendor/wasi-libc/include");
         let flag = format!("-isystem{}", vendor_include.display());
         builder.flag(&flag);
         bindgen_cflags.push(flag);
@@ -307,9 +305,7 @@ fn main() {
     // Emitted after `compile` so `-lquickjs` precedes `-lc` on the link line.
     if is_wasm_unknown {
         println!("cargo:rerun-if-changed=vendor/wasi-libc/lib/libc.a");
-        let vendor_lib = Path::new("vendor/wasi-libc/lib")
-            .canonicalize()
-            .expect("vendor/wasi-libc/lib is missing; run rust/scripts/vendor-wasm-libc.sh");
+        let vendor_lib = vendored("vendor/wasi-libc/lib");
         println!("cargo:rustc-link-search=native={}", vendor_lib.display());
         println!("cargo:rustc-link-lib=static=c");
     }
@@ -503,4 +499,16 @@ where
         let dest_file = format!("{}.rs", env::var("TARGET").unwrap());
         fs::copy(&bindings_file, dest_dir.join(dest_file)).unwrap();
     }
+}
+
+/// A directory of the vendored wasi-libc, as an absolute path for the compiler and linker.
+/// Not `canonicalize`: on Windows that answers a verbatim `\\?\C:\...` path, which treats `/`
+/// as part of a name, so clang finds `stdlib.h` there but not the `bits/alltypes.h` it includes.
+fn vendored(dir: &str) -> PathBuf {
+    let path = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join(dir);
+    assert!(
+        path.is_dir(),
+        "{dir} is missing; run rust/scripts/vendor-wasm-libc.sh"
+    );
+    path
 }

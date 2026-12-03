@@ -114,9 +114,17 @@ jobs:
           fi
 
   wasm:
-    runs-on: ubuntu-latest
+    # Windows too: there a path the build script hands clang can break what Linux never sees.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
-    name: wasm32-unknown-unknown
+    name: wasm32-unknown-unknown (${{ matrix.os }})
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
 
@@ -131,6 +139,7 @@ jobs:
         run: CC_wasm32_unknown_unknown=clang cargo build --target wasm32-unknown-unknown
 
       - name: vendored wasi-libc reproduces
+        if: runner.os == 'Linux'
         run: |
           rust/scripts/vendor-wasm-libc.sh
           if ! git diff --quiet -- rust/rquickjs-sys/vendor; then
