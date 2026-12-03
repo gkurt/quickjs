@@ -112,3 +112,29 @@ jobs:
           else
             rust/test-rquickjs.sh
           fi
+
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    name: wasm32-unknown-unknown
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: install rust
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+
+      # the engine against the vendored wasi-libc headers, as a browser build compiles it
+      - name: build
+        working-directory: rust/rquickjs-sys
+        run: CC_wasm32_unknown_unknown=clang cargo build --target wasm32-unknown-unknown
+
+      - name: vendored wasi-libc reproduces
+        run: |
+          rust/scripts/vendor-wasm-libc.sh
+          if ! git diff --quiet -- rust/rquickjs-sys/vendor; then
+            git diff --stat -- rust/rquickjs-sys/vendor
+            echo "::error::rust/rquickjs-sys/vendor differs from what rust/scripts/vendor-wasm-libc.sh writes"
+            exit 1
+          fi
