@@ -204,18 +204,10 @@ fn main() {
 
     // wasm32-unknown-unknown takes the same emscripten-flavoured config as
     // wasi, but ships no libc: headers and the prebuilt libc.a come from
-    // vendor/wasi-libc (see scripts/vendor-wasm-libc.sh), and the OS tail
+    // vendor/wasi-libc (see rust/scripts/vendor-wasm-libc.sh), and the OS tail
     // (clock, stdio, abort) is supplied by wasm-shim/shim.c.
     let target_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
     let is_wasm_unknown = target_arch == "wasm32" && target_os == "unknown";
-    if is_wasm_unknown {
-        panic!(
-            "wasm32-unknown-unknown is not supported by this rquickjs-sys (it would need the \
-             vendored wasi-libc of upstream rquickjs-sys): use wasm32-wasip1, or the \
-             @gkurt/quickjs-wasi npm package in the browser"
-        );
-    }
-
     if target_os == "wasi" || is_wasm_unknown {
         // pretend we're emscripten - there are already ifdefs that match
         // also, wasi doesn't ahve FE_DOWNWARD or FE_UPWARD
@@ -228,7 +220,7 @@ fn main() {
         println!("cargo:rerun-if-changed=vendor/wasi-libc/include");
         let vendor_include = Path::new("vendor/wasi-libc/include")
             .canonicalize()
-            .expect("vendor/wasi-libc/include is missing; run scripts/vendor-wasm-libc.sh");
+            .expect("vendor/wasi-libc/include is missing; run rust/scripts/vendor-wasm-libc.sh");
         let flag = format!("-isystem{}", vendor_include.display());
         builder.flag(&flag);
         bindgen_cflags.push(flag);
@@ -317,7 +309,7 @@ fn main() {
         println!("cargo:rerun-if-changed=vendor/wasi-libc/lib/libc.a");
         let vendor_lib = Path::new("vendor/wasi-libc/lib")
             .canonicalize()
-            .expect("vendor/wasi-libc/lib is missing; run scripts/vendor-wasm-libc.sh");
+            .expect("vendor/wasi-libc/lib is missing; run rust/scripts/vendor-wasm-libc.sh");
         println!("cargo:rustc-link-search=native={}", vendor_lib.display());
         println!("cargo:rustc-link-lib=static=c");
     }

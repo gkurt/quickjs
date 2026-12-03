@@ -14,3 +14,5 @@ fuzz
 fuzz_parse
 .vscode/
 microbench*.txt
+# the wasi-libc archive rquickjs-sys links for wasm32-unknown-unknown (rust/scripts/vendor-wasm-libc.sh)
+!rust/rquickjs-sys/vendor/wasi-libc/lib/libc.a

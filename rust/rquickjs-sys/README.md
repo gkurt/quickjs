@@ -71,6 +71,29 @@ then fail with a SyntaxError):
 rquickjs-sys = { version = "0.14", features = ["disable-typescript"] }
 ```
 
+## In the browser
+
+`wasm32-unknown-unknown` builds as upstream's does, so rquickjs can go into a
+wasm-bindgen module: the engine is compiled against `vendor/wasi-libc` (a
+subset of wasi-sdk 24's headers and its `libc.a`, written by
+`rust/scripts/vendor-wasm-libc.sh`), and `wasm-shim/shim.c` stands in for the
+clock, `localtime_r`, `abort` and stdio. The module then needs one function,
+`env.__rquickjs_host_now_us`, microseconds since the epoch as an `f64`. Define
+it in Rust and nothing is left for the page to supply:
+
+```rust
+#[unsafe(no_mangle)]
+pub extern "C" fn __rquickjs_host_now_us() -> f64 {
+    js_sys::Date::now() * 1000.0
+}
+```
+
+Scripts see UTC (`getTimezoneOffset()` is `0`), where
+[@gkurt/quickjs-wasi](https://www.npmjs.com/package/@gkurt/quickjs-wasi) asks
+the page. Set `Runtime::set_max_stack_size` below the 1 MiB wasm stack (a
+quarter of it, say): the default limit wraps, and a deep recursion then traps
+instead of throwing.
+
 ## Engine version
 
 `rquickjs_sys::ENGINE_SOURCE_HASH` is a hash of the engine sources the crate
@@ -93,9 +116,6 @@ can differ while the engine is identical). The hash is computed by
   rquickjs-sys bakes the engine's internal atom numbers into them, so the
   bindings of upstream rquickjs-sys do not work with this engine.
 - `disable-typescript` feature.
-- No `wasm32-unknown-unknown`: use `wasm32-wasip1`, or
-  [@gkurt/quickjs-wasi](https://www.npmjs.com/package/@gkurt/quickjs-wasi) in
-  the browser.
 
 Its version is the rquickjs-sys release it is taken from, so that it matches
 rquickjs. Bindings are bundled for the targets of upstream rquickjs-sys; build
@@ -109,8 +129,11 @@ others with the `bindgen` feature.
   directory. The `rust` workflow checks the bindings on each native runner
   and uploads the regenerated file when they are out of date.
 - To follow a new rquickjs release, take its `sys/` directory (except
-  `quickjs/` and `vendor/`) and carry over the changes above: they are
-  marked in `build.rs`.
+  `quickjs/`) and carry over the changes above: they are marked in
+  `build.rs`. `rust/scripts/vendor-wasm-libc.sh` rewrites `vendor/` from
+  the wasi-sdk release it pins.
+- The `wasm32-unknown-unknown` bindings are those of `wasm32-wasip1`, as
+  upstream's are: regenerate both together.
 
 ## License
 
