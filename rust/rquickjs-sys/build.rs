@@ -193,10 +193,26 @@ fn main() {
 
     if target_os == "windows" {
         if target_env == "msvc" {
-            env::set_var(
-                "CFLAGS",
-                "/DWIN32_LEAN_AND_MEAN /std:c11 /experimental:c11atomics",
-            );
+            let mut cflags = "/DWIN32_LEAN_AND_MEAN /std:c11".to_owned();
+            // cl.exe gives JS_CallInternal a stack frame about five times
+            // clang's, so a script could recurse only a fifth as deep
+            if !compiler_is_chosen() {
+                match clang_cl() {
+                    Some(clang_cl) => {
+                        builder.compiler(clang_cl);
+                    }
+                    None => {
+                        cflags += " /experimental:c11atomics";
+                        println!(
+                            "cargo:warning=clang-cl not found: QuickJS is compiled by cl.exe, and \
+                             scripts recurse about a fifth as deep. Install LLVM, or set LIBCLANG_PATH"
+                        );
+                    }
+                }
+            } else {
+                cflags += " /experimental:c11atomics";
+            }
+            env::set_var("CFLAGS", cflags);
         } else {
             env::set_var("CFLAGS", "-DWIN32_LEAN_AND_MEAN -std=c11");
         }
@@ -309,6 +325,42 @@ fn main() {
         println!("cargo:rustc-link-search=native={}", vendor_lib.display());
         println!("cargo:rustc-link-lib=static=c");
     }
+}
+
+/// Whether the environment names a C compiler for the target, by the variables
+/// the cc crate reads.
+fn compiler_is_chosen() -> bool {
+    let target = env::var("TARGET").unwrap();
+    let names = [
+        format!("CC_{target}"),
+        format!("CC_{}", target.replace('-', "_")),
+        "TARGET_CC".into(),
+        "CC".into(),
+    ];
+    names.iter().any(|name| {
+        println!("cargo:rerun-if-env-changed={name}");
+        env::var_os(name).is_some_and(|value| !value.is_empty())
+    })
+}
+
+/// clang-cl: beside the libclang bindgen is pointed at, on the PATH, or where
+/// LLVM's installer puts it, which adds nothing to the PATH.
+fn clang_cl() -> Option<PathBuf> {
+    // not the PATH: it differs from shell to shell, and each change would rebuild
+    println!("cargo:rerun-if-env-changed=LIBCLANG_PATH");
+    let mut dirs = Vec::new();
+    if let Some(libclang) = env::var_os("LIBCLANG_PATH") {
+        dirs.push(PathBuf::from(libclang));
+    }
+    if let Some(path) = env::var_os("PATH") {
+        dirs.extend(env::split_paths(&path));
+    }
+    if let Some(programs) = env::var_os("ProgramFiles") {
+        dirs.push(Path::new(&programs).join("LLVM").join("bin"));
+    }
+    dirs.into_iter()
+        .map(|dir| dir.join(format!("clang-cl{}", env::consts::EXE_SUFFIX)))
+        .find(|file| file.is_file())
 }
 
 /// The engine files hashed into ENGINE_SOURCE_HASH, in this order. The list and

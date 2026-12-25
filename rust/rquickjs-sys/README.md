@@ -25,6 +25,15 @@ one. To stay on a release of the engine instead, add its tag, for example
 of the repository), or `rev = "..."` to pin a commit. Cargo does not fetch
 the test262 submodule of the repository.
 
+## Windows
+
+For the MSVC targets the engine is compiled with `clang-cl` where LLVM is
+installed (found by `LIBCLANG_PATH`, on the `PATH` or in `Program Files`), and
+with `cl.exe` otherwise, with a warning: `cl.exe` makes the interpreter's stack
+frames about five times larger, so scripts recurse about a fifth as deep before
+"Maximum call stack size exceeded". A compiler set by `CC` or
+`CC_x86_64_pc_windows_msvc` is used as it is.
+
 ## TypeScript
 
 TypeScript type erasure is included. rquickjs has no option for it, but the
